@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>明末地图编辑器</title>
+  <style>
+    /* Mini Metro 风格：极简、清晰、现代 */
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+      background: #0d0d1a;
+      color: #fff;
+      overflow: hidden;
+    }
+    
+    #app {
+      display: flex;
+      height: 100vh;
+    }
+    
+    /* 工具栏 - Mini Metro 风格侧边栏 */
+    .toolbar {
+      width: 280px;
+      background: #141428;
+      padding: 20px;
+      overflow-y: auto;
+      border-right: 2px solid #1e1e3a;
+      flex-shrink: 0;
+    }
+    
+    .toolbar h1 {
+      font-size: 20px;
+      margin-bottom: 24px;
+      color: #fff;
+      font-weight: 700;
+      letter-spacing: 1px;
+    }
+    
+    .toolbar h2 {
+      font-size: 11px;
+      margin: 24px 0 12px;
+      color: #666;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      font-weight: 600;
+    }
+    
+    .tool-btn {
+      display: block;
+      width: 100%;
+      padding: 12px 16px;
+      margin: 6px 0;
+      background: transparent;
+      border: 2px solid #2a2a4a;
+      color: #aaa;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.15s ease;
+      text-align: left;
+    }
+    
+    .tool-btn:hover {
+      border-color: #444;
+      color: #fff;
+      background: #1a1a35;
+    }
+    
+    .tool-btn.active {
+      background: #fff;
+      border-color: #fff;
+      color: #0d0d1a;
+      font-weight: 600;
+    }
+    
+    .tool-btn.primary {
+      background: #00d4aa;
+      border-color: #00d4aa;
+      color: #0d0d1a;
+      font-weight: 700;
+    }
+    
+    .tool-btn.primary:hover {
+      background: #00ffc8;
+      border-color: #00ffc8;
+    }
+    
+    .tool-btn.secondary {
+      background: #7c4dff;
+      border-color: #7c4dff;
+      color: #fff;
+      font-weight: 600;
+    }
+    
+    .tool-btn.secondary:hover {
+      background: #9a6aff;
+      border-color: #9a6aff;
+    }
+    
+    .tool-btn small {
+      display: block;
+      color: #666;
+      font-size: 10px;
+      margin-top: 4px;
+      font-weight: normal;
+    }
+    
+    /* 属性面板 */
+    .properties {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 2px solid #1e1e3a;
+    }
+    
+    .form-group {
+      margin: 16px 0;
+    }
+    
+    .form-group label {
+      display: block;
+      font-size: 11px;
+      color: #666;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 10px 12px;
+      background: #0d0d1a;
+      border: 2px solid #2a2a4a;
+      color: #fff;
+      border-radius: 6px;
+      font-size: 14px;
+      transition: border-color 0.15s;
+    }
+    
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #00d4aa;
+    }
+    
+    /* 主画布区域 */
+    .main-container {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    /* 大地图画布 */
+    .canvas-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+      background: #0a0a14;
+    }
+    
+    #mapCanvas {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #0d0d1a;
+      border: none;
+      cursor: grab;
+      box-shadow: 0 0 60px rgba(0, 0, 0, 0.5);
+    }
+    
+    #mapCanvas:active {
+      cursor: grabbing;
+    }
+    
+    #mapCanvas.placing {
+      cursor: crosshair;
+    }
+    
+    /* 小地图编辑器覆盖层 */
+    .local-map-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: #0d0d1a;
+      display: none;
+      flex-direction: column;
+      z-index: 100;
+    }
+    
+    .local-map-overlay.active {
+      display: flex;
+    }
+    
+    .local-map-header {
+      padding: 16px 24px;
+      background: #141428;
+      border-bottom: 2px solid #1e1e3a;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    
+    .local-map-header h2 {
+      font-size: 18px;
+      font-weight: 600;
+    }
+    
+    .local-map-toolbar {
+      display: flex;
+      gap: 12px;
+    }
+    
+    .local-map-toolbar button {
+      padding: 8px 16px;
+      background: #2a2a4a;
+      border: none;
+      color: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s;
+    }
+    
+    .local-map-toolbar button:hover {
+      background: #3a3a6a;
+    }
+    
+    .local-map-toolbar button.primary {
+      background: #00d4aa;
+      color: #0d0d1a;
+      font-weight: 600;
+    }
+    
+    .local-map-toolbar button.primary:hover {
+      background: #00ffc8;
+    }
+    
+    .local-map-canvas-container {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+    
+    #localMapCanvas {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #0a0a14;
+      cursor: grab;
+    }
+    
+    #localMapCanvas:active {
+      cursor: grabbing;
+    }
+    
+    /* 状态栏 */
+    .status-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      padding: 12px 20px;
+      background: rgba(13, 13, 26, 0.95);
+      border-top: 2px solid #1e1e3a;
+      font-size: 13px;
+      display: flex;
+      justify-content: space-between;
+      backdrop-filter: blur(10px);
+    }
+    
+    .status-bar span {
+      color: #666;
+    }
+    
+    .status-bar span.value {
+      color: #00d4aa;
+      font-weight: 600;
+    }
+    
+    /* 提示 */
+    .hint {
+      position: absolute;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 12px 24px;
+      background: #ff4757;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s;
+      box-shadow: 0 4px 20px rgba(255, 71, 87, 0.3);
+      z-index: 200;
+    }
+    
+    .hint.show {
+      opacity: 1;
+    }
+    
+    /* 图例 - Mini Metro 风格 */
+    .legend {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      padding: 16px 20px;
+      background: rgba(13, 13, 26, 0.95);
+      border-radius: 12px;
+      font-size: 13px;
+      border: 2px solid #1e1e3a;
+      backdrop-filter: blur(10px);
+    }
+    
+    .legend-item {
+      display: flex;
+      align-items: center;
+      margin: 8px 0;
+    }
+    
+    .legend-color {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      margin-right: 12px;
+      border: 2px solid #fff;
+    }
+    
+    /* 文件操作 */
+    .file-ops {
+      margin-top: 24px;
+      padding-top: 24px;
+      border-top: 2px solid #1e1e3a;
+    }
+    
+    input[type="file"] {
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- 左侧工具栏 -->
+    <div class="toolbar">
+      <h1>🏯 明末地图编辑器</h1>
+      
+      <h2>工具</h2>
+      <button class="tool-btn active" data-tool="select" onclick="setTool('select')">
+        🖱️ 选择/移动
+        <small>点击节点拖动，空白处拖拽平移</small>
+      </button>
+      <button class="tool-btn" data-tool="addCity" onclick="setTool('addCity')">
+        🏛️ 添加城市
+        <small>点击空白处放置</small>
+      </button>
+      <button class="tool-btn" data-tool="addFort" onclick="setTool('addFort')">
+        ⛺ 添加军堡
+        <small>点击空白处放置</small>
+      </button>
+      <button class="tool-btn" data-tool="addPass" onclick="setTool('addPass')">
+        🏔️ 添加关隘
+        <small>点击空白处放置</small>
+      </button>
+      <button class="tool-btn" data-tool="connect" onclick="setTool('connect')">
+        🔗 连接道路
+        <small>依次点击两个节点</small>
+      </button>
+      <button class="tool-btn" data-tool="delete" onclick="setTool('delete')">
+        🗑️ 删除
+        <small>点击节点删除</small>
+      </button>
+      
+      <h2>操作</h2>
+      <button class="tool-btn secondary" onclick="editLocalMap()" id="editLocalMapBtn" disabled>
+        🏘️ 编辑小地图
+        <small>先选择一个城市</small>
+      </button>
+      
+      <div class="properties" id="properties">
+        <h2>选中节点属性</h2>
+        <div id="nodeProperties" style="display: none;">
+          <div class="form-group">
+            <label>名称</label>
+            <input type="text" id="nodeName" onchange="updateNode()">
+          </div>
+          <div class="form-group">
+            <label>类型</label>
+            <select id="nodeType" onchange="updateNode()">
+              <option value="city">省城</option>
+              <option value="fort">军堡</option>
+              <option value="pass">关隘</option>
+              <option value="outpost">据点</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>地区</label>
+            <input type="text" id="nodeRegion" onchange="updateNode()">
+          </div>
+          <div class="form-group">
+            <label>势力</label>
+            <select id="nodeFaction" onchange="updateNode()">
+              <option value="大明">大明</option>
+              <option value="后金">后金</option>
+              <option value="义军">义军</option>
+              <option value="蒙古">蒙古</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>X 坐标</label>
+            <input type="number" id="nodeX" min="0" max="1000" onchange="updateNode()">
+          </div>
+          <div class="form-group">
+            <label>Y 坐标</label>
+            <input type="number" id="nodeY" min="0" max="800" onchange="updateNode()">
+          </div>
+        </div>
+        <div id="noSelection" style="color: #666; font-size: 13px; padding: 16px 0;">
+          点击选择节点进行编辑
+        </div>
+      </div>
+      
+      <div class="file-ops">
+        <h2>文件</h2>
+        <button class="tool-btn primary" onclick="exportMap()">
+          💾 导出地图
+        </button>
+        <button class="tool-btn" onclick="document.getElementById('fileInput').click()">
+          📁 导入地图
+        </button>
+        <button class="tool-btn" onclick="loadDefault()">
+          🔄 加载默认1626年地图
+        </button>
+        <input type="file" id="fileInput" accept=".json" onchange="importMap(event)">
+      </div>
+    </div>
+    
+    <!-- 主画布区域 -->
+    <div class="main-container">
+      <!-- 大地图 -->
+      <div class="canvas-container" id="globalMapContainer">
+        <canvas id="mapCanvas" width="1000" height="800"></canvas>
+        
+        <div class="hint" id="hint"></div>
+        
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-color" style="background: #e94560;"></div>
+            <span>大明</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #16c79a;"></div>
+            <span>后金</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #f9a825;"></div>
+            <span>义军</span>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #7c4dff;"></div>
+            <span>蒙古</span>
+          </div>
+        </div>
+        
+        <div class="status-bar">
+          <div>
+            <span>节点: </span><span class="value" id="nodeCount">0</span>
+            <span style="margin-left: 16px;">道路: </span><span class="value" id="connCount">0</span>
+          </div>
+          <div>
+            <span>鼠标: </span><span class="value" id="mousePos">0, 0</span>
+            <span style="margin-left: 16px;">工具: </span><span class="value" id="currentTool">选择</span>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 小地图编辑器（覆盖层） -->
+      <div class="local-map-overlay" id="localMapOverlay">
+        <div class="local-map-header">
+          <h2>🏘️ 编辑小地图: <span id="localMapCityName">未选择</span></h2>
+          <div class="local-map-toolbar">
+            <button class="primary" onclick="generateRandomLocalMap()">🎲 随机生成</button>
+            <button onclick="clearLocalMap()">🗑️ 清空</button>
+            <button onclick="saveLocalMap()">💾 保存</button>
+            <button onclick="closeLocalMap()">✕ 返回大地图</button>
+          </div>
+        </div>
+        <div style="display: flex; flex: 1;">
+          <!-- 小地图工具栏 -->
+          <div style="width: 220px; background: #141428; padding: 16px; border-right: 2px solid #1e1e3a; overflow-y: auto;">
+            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin-bottom: 12px;">工具</h3>
+            <button class="tool-btn active" onclick="setLocalTool('select')" id="btn-local-select">🖱️ 选择/移动</button>
+            <button class="tool-btn" onclick="setLocalTool('delete')" id="btn-local-delete">🗑️ 删除</button>
+            
+            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin: 20px 0 12px;">建筑</h3>
+            <button class="tool-btn" onclick="setLocalTool('add_main')" id="btn-local-main">🏯 主城</button>
+            <button class="tool-btn" onclick="setLocalTool('add_village')" id="btn-local-village">🏠 村落</button>
+            <button class="tool-btn" onclick="setLocalTool('add_farm')" id="btn-local-farm">🌾 农田</button>
+            
+            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin: 20px 0 12px;">地形</h3>
+            <button class="tool-btn" onclick="setLocalTool('add_wood')" id="btn-local-wood">🌲 山林</button>
+            <button class="tool-btn" onclick="setLocalTool('add_mountain')" id="btn-local-mountain">⛰️ 山峰</button>
+            <button class="tool-btn" onclick="startRiverDrawing()" id="btn-local-river">🌊 河流</button>
+            
+            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin: 20px 0 12px;">事件</h3>
+            <button class="tool-btn" onclick="setLocalTool('add_refugee')" id="btn-local-refugee">👥 流民营</button>
+            <button class="tool-btn" onclick="setLocalTool('add_bandit')" id="btn-local-bandit">⚔️ 强盗寨</button>
+            
+            <div style="margin-top: 20px; padding: 12px; background: #0d0d1a; border-radius: 8px; font-size: 12px; color: #888;">
+              <strong style="color: #fff;">提示:</strong><br>
+              • 点击工具后在画布上放置<br>
+              • 河流：点击起点和终点<br>
+              • 拖拽空白处平移画布
+            </div>
+          </div>
+          
+          <!-- 画布区域 -->
+          <div class="local-map-canvas-container" style="flex: 1;">
+            <canvas id="localMapCanvas" width="800" height="600"></canvas>
+            <div class="hint" id="localHint" style="top: 80px;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

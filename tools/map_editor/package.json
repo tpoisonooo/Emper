@@ -1,0 +1,18 @@
+{
+  "name": "emper-map-editor",
+  "version": "1.0.0",
+  "description": "明末地图编辑器 - 为 Emper 游戏设计战略地图",
+  "main": "index.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "vite --open"
+  },
+  "keywords": ["map", "editor", "game", "ming"],
+  "author": "",
+  "license": "GPL-3.0",
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}
