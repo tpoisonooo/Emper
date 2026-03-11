@@ -81,6 +81,15 @@ window.startRiverDrawing = () => {
   }
 };
 
+// 小地图工具栏切换
+let localToolbarCollapsed = false;
+
+window.toggleLocalToolbar = () => {
+  const toolbar = document.getElementById('localToolbar');
+  localToolbarCollapsed = !localToolbarCollapsed;
+  toolbar.classList.toggle('collapsed', localToolbarCollapsed);
+};
+
 function updateLocalToolButtons(activeTool) {
   const tools = ['select', 'delete', 'main', 'village', 'farm', 'wood', 'mountain', 'river', 'refugee', 'bandit'];
   tools.forEach(tool => {

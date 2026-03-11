@@ -26,7 +26,11 @@ export class LocalMapEditor {
     this.dragElement = null;
     
     // 工具模式
-    this.toolMode = 'select'; // select, add_village, add_farm, add_wood, add_mountain
+    this.toolMode = 'select'; // select, add_main, add_village, add_farm, add_wood, add_mountain, add_refugee, add_bandit, delete
+    
+    // 河流绘制状态
+    this.riverDrawing = false;
+    this.riverStart = null;
     
     // 颜色配置 (Poly Bridge 风格柔和色彩)
     this.colors = {
@@ -68,10 +72,31 @@ export class LocalMapEditor {
     this.ctx = this.canvas.getContext('2d');
     
     // 添加新监听器
-    this.canvas.addEventListener('mousedown', (e) => this.onMouseDown(e));
-    this.canvas.addEventListener('mousemove', (e) => this.onMouseMove(e));
-    this.canvas.addEventListener('mouseup', (e) => this.onMouseUp(e));
-    this.canvas.addEventListener('wheel', (e) => this.onWheel(e));
+    this.canvas.addEventListener('mousedown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.onMouseDown(e);
+    });
+    this.canvas.addEventListener('mousemove', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.onMouseMove(e);
+    });
+    this.canvas.addEventListener('mouseup', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.onMouseUp(e);
+    });
+    this.canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.onWheel(e);
+    }, { passive: false });
+    
+    // 阻止上下文菜单
+    this.canvas.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+    });
   }
   
   toLocal(x, y) {
@@ -100,6 +125,23 @@ export class LocalMapEditor {
     const pos = this.toLocal(e.clientX, e.clientY);
     const clicked = this.findElementAt(e.clientX, e.clientY);
     
+    if (this.riverDrawing) {
+      // 河流绘制模式
+      if (!this.riverStart) {
+        // 第一次点击：起点
+        this.riverStart = pos;
+        showLocalHint('点击河流终点');
+      } else {
+        // 第二次点击：终点，生成河流
+        this.addRiver(this.riverStart, pos);
+        this.riverStart = null;
+        this.riverDrawing = false;
+        hideLocalHint();
+        updateLocalToolButtons('select');
+      }
+      return;
+    }
+    
     if (this.toolMode === 'select') {
       if (clicked) {
         this.selectedElement = clicked;
@@ -110,11 +152,14 @@ export class LocalMapEditor {
         this.panStart = { x: e.clientX - this.offsetX, y: e.clientY - this.offsetY };
         this.selectedElement = null;
       }
+    } else if (this.toolMode === 'delete') {
+      if (clicked) {
+        this.deleteElement(clicked);
+      }
     } else if (this.toolMode.startsWith('add_')) {
       if (!clicked) {
         const type = this.toolMode.replace('add_', '');
         this.addElement(type, this.getDefaultName(type), pos.x, pos.y);
-        this.toolMode = 'select';
       }
     }
     
@@ -174,6 +219,54 @@ export class LocalMapEditor {
       'bandit': '强盗寨'
     };
     return names[type] || '未知';
+  }
+  
+  setTool(tool) {
+    this.toolMode = tool;
+    this.riverDrawing = false;
+    this.riverStart = null;
+  }
+  
+  startRiverDrawing() {
+    this.toolMode = 'select';
+    this.riverDrawing = true;
+    this.riverStart = null;
+    showLocalHint('点击河流起点');
+  }
+  
+  deleteElement(element) {
+    const index = this.elements.indexOf(element);
+    if (index > -1) {
+      this.elements.splice(index, 1);
+      if (this.selectedElement === element) {
+        this.selectedElement = null;
+      }
+      this.render();
+    }
+  }
+  
+  addRiver(start, end) {
+    // 生成弯曲的河流
+    const cp1x = start.x + (end.x - start.x) * 0.3 + (Math.random() - 0.5) * 100;
+    const cp1y = start.y + (end.y - start.y) * 0.3 + (Math.random() - 0.5) * 80;
+    const cp2x = start.x + (end.x - start.x) * 0.7 + (Math.random() - 0.5) * 100;
+    const cp2y = start.y + (end.y - start.y) * 0.7 + (Math.random() - 0.5) * 80;
+    
+    const steps = 6;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const x = mt * mt * mt * start.x + 
+                3 * mt * mt * t * cp1x + 
+                3 * mt * t * t * cp2x + 
+                t * t * t * end.x;
+      const y = mt * mt * mt * start.y + 
+                3 * mt * mt * t * cp1y + 
+                3 * mt * t * t * cp2y + 
+                t * t * t * end.y;
+      
+      this.addElement('river', i === 0 ? '河流起点' : i === steps ? '河流终点' : '河流', x, y);
+    }
   }
   
   getDefaultSize(type) {
@@ -377,8 +470,8 @@ export class LocalMapEditor {
     
     switch (elem.type) {
       case 'main':
-        // 主城 - 六边形城堡
-        this.drawHexagon(ctx, elem.x, elem.y, elem.size);
+        // 主城 - 多层六边形城堡
+        this.drawMainCity(ctx, elem.x, elem.y, elem.size);
         break;
         
       case 'village':
@@ -444,6 +537,25 @@ export class LocalMapEditor {
     ctx.closePath();
     ctx.fill();
     ctx.stroke();
+  }
+  
+  drawMainCity(ctx, x, y, size) {
+    // 外层六边形（城墙）
+    ctx.fillStyle = '#8d6e63';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = 3;
+    this.drawHexagon(ctx, x, y, size);
+    
+    // 内层六边形（内城）
+    ctx.fillStyle = '#e94560';
+    ctx.lineWidth = 2;
+    this.drawHexagon(ctx, x, y, size * 0.6);
+    
+    // 中心圆点（城主府）
+    ctx.fillStyle = '#ffd700';
+    ctx.beginPath();
+    ctx.arc(x, y, size * 0.2, 0, Math.PI * 2);
+    ctx.fill();
   }
   
   drawTriangle(ctx, x, y, size) {

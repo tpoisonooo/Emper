@@ -349,6 +349,87 @@
     input[type="file"] {
       display: none;
     }
+    
+    /* 小地图工具栏（右侧可折叠） */
+    .local-toolbar {
+      position: absolute;
+      right: 0;
+      top: 0;
+      bottom: 0;
+      width: 200px;
+      background: rgba(20, 20, 40, 0.95);
+      border-left: 2px solid #1e1e3a;
+      display: flex;
+      transition: transform 0.3s ease;
+      z-index: 10;
+    }
+    
+    .local-toolbar.collapsed {
+      transform: translateX(calc(100% - 32px));
+    }
+    
+    .local-toolbar .toolbar-toggle {
+      width: 32px;
+      height: 100%;
+      background: #1e1e3a;
+      border: none;
+      color: #fff;
+      cursor: pointer;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .local-toolbar .toolbar-toggle:hover {
+      background: #2a2a4a;
+    }
+    
+    .local-toolbar.collapsed .toolbar-toggle::after {
+      content: '▶';
+    }
+    
+    .local-toolbar:not(.collapsed) .toolbar-toggle::after {
+      content: '◀';
+    }
+    
+    .local-toolbar .toolbar-content {
+      flex: 1;
+      padding: 16px;
+      overflow-y: auto;
+    }
+    
+    .local-toolbar h3 {
+      font-size: 11px;
+      color: #666;
+      text-transform: uppercase;
+      margin: 16px 0 8px;
+      letter-spacing: 1px;
+    }
+    
+    .local-toolbar h3:first-child {
+      margin-top: 0;
+    }
+    
+    .local-toolbar .tool-btn {
+      padding: 8px 12px;
+      font-size: 13px;
+      margin: 4px 0;
+    }
+    
+    .local-toolbar .toolbar-hint {
+      margin-top: 16px;
+      padding: 10px;
+      background: #0d0d1a;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #888;
+      line-height: 1.5;
+    }
+    
+    .local-toolbar .toolbar-hint strong {
+      color: #fff;
+    }
   </style>
 </head>
 <body>
@@ -497,39 +578,42 @@
             <button onclick="closeLocalMap()">✕ 返回大地图</button>
           </div>
         </div>
-        <div style="display: flex; flex: 1;">
-          <!-- 小地图工具栏 -->
-          <div style="width: 220px; background: #141428; padding: 16px; border-right: 2px solid #1e1e3a; overflow-y: auto;">
-            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin-bottom: 12px;">工具</h3>
-            <button class="tool-btn active" onclick="setLocalTool('select')" id="btn-local-select">🖱️ 选择/移动</button>
-            <button class="tool-btn" onclick="setLocalTool('delete')" id="btn-local-delete">🗑️ 删除</button>
-            
-            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin: 20px 0 12px;">建筑</h3>
-            <button class="tool-btn" onclick="setLocalTool('add_main')" id="btn-local-main">🏯 主城</button>
-            <button class="tool-btn" onclick="setLocalTool('add_village')" id="btn-local-village">🏠 村落</button>
-            <button class="tool-btn" onclick="setLocalTool('add_farm')" id="btn-local-farm">🌾 农田</button>
-            
-            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin: 20px 0 12px;">地形</h3>
-            <button class="tool-btn" onclick="setLocalTool('add_wood')" id="btn-local-wood">🌲 山林</button>
-            <button class="tool-btn" onclick="setLocalTool('add_mountain')" id="btn-local-mountain">⛰️ 山峰</button>
-            <button class="tool-btn" onclick="startRiverDrawing()" id="btn-local-river">🌊 河流</button>
-            
-            <h3 style="font-size: 12px; color: #666; text-transform: uppercase; margin: 20px 0 12px;">事件</h3>
-            <button class="tool-btn" onclick="setLocalTool('add_refugee')" id="btn-local-refugee">👥 流民营</button>
-            <button class="tool-btn" onclick="setLocalTool('add_bandit')" id="btn-local-bandit">⚔️ 强盗寨</button>
-            
-            <div style="margin-top: 20px; padding: 12px; background: #0d0d1a; border-radius: 8px; font-size: 12px; color: #888;">
-              <strong style="color: #fff;">提示:</strong><br>
-              • 点击工具后在画布上放置<br>
-              • 河流：点击起点和终点<br>
-              • 拖拽空白处平移画布
-            </div>
-          </div>
-          
+        <div style="display: flex; flex: 1; position: relative; overflow: hidden;">
           <!-- 画布区域 -->
-          <div class="local-map-canvas-container" style="flex: 1;">
+          <div class="local-map-canvas-container" style="flex: 1; overflow: hidden;">
             <canvas id="localMapCanvas" width="800" height="600"></canvas>
             <div class="hint" id="localHint" style="top: 80px;"></div>
+          </div>
+          
+          <!-- 小地图工具栏（右侧，可折叠） -->
+          <div id="localToolbar" class="local-toolbar">
+            <button class="toolbar-toggle" onclick="toggleLocalToolbar()">◀</button>
+            <div class="toolbar-content">
+              <h3>工具</h3>
+              <button class="tool-btn active" onclick="setLocalTool('select')" id="btn-local-select">🖱️ 选择</button>
+              <button class="tool-btn" onclick="setLocalTool('delete')" id="btn-local-delete">🗑️ 删除</button>
+              
+              <h3>建筑</h3>
+              <button class="tool-btn" onclick="setLocalTool('add_main')" id="btn-local-main">🏯 主城</button>
+              <button class="tool-btn" onclick="setLocalTool('add_village')" id="btn-local-village">🏠 村落</button>
+              <button class="tool-btn" onclick="setLocalTool('add_farm')" id="btn-local-farm">🌾 农田</button>
+              
+              <h3>地形</h3>
+              <button class="tool-btn" onclick="setLocalTool('add_wood')" id="btn-local-wood">🌲 山林</button>
+              <button class="tool-btn" onclick="setLocalTool('add_mountain')" id="btn-local-mountain">⛰️ 山峰</button>
+              <button class="tool-btn" onclick="startRiverDrawing()" id="btn-local-river">🌊 河流</button>
+              
+              <h3>事件</h3>
+              <button class="tool-btn" onclick="setLocalTool('add_refugee')" id="btn-local-refugee">👥 流民营</button>
+              <button class="tool-btn" onclick="setLocalTool('add_bandit')" id="btn-local-bandit">⚔️ 强盗寨</button>
+              
+              <div class="toolbar-hint">
+                <strong>提示:</strong><br>
+                • 点击工具后放置<br>
+                • 河流：点起点和终点<br>
+                • 拖拽空白处平移
+              </div>
+            </div>
           </div>
         </div>
       </div>
